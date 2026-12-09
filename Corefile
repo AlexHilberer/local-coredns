@@ -1,10 +1,15 @@
+fritz.box {
+    forward . {$ROUTER_DNS}
+    cache 300
+    errors
+}
+
 . {
     hosts /etc/coredns/hosts {
         fallthrough
     }
-    forward . {$UPSTREAM_DNS}
+    forward . {$UPSTREAM_DNS_1} {$UPSTREAM_DNS_2}
     cache 300
     reload 10s
-    log
     errors
 }

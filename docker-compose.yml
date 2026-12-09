@@ -4,7 +4,9 @@ services:
     restart: unless-stopped
     command: ["-conf", "/etc/coredns/Corefile"]
     environment:
-      UPSTREAM_DNS: ${UPSTREAM_DNS:-192.168.178.1}
+      UPSTREAM_DNS_1: ${UPSTREAM_DNS_1:-1.1.1.1}
+      UPSTREAM_DNS_2: ${UPSTREAM_DNS_2:-9.9.9.9}
+      ROUTER_DNS: ${ROUTER_DNS:-192.168.178.1}
     volumes:
       - ./Corefile:/etc/coredns/Corefile:ro
       - ./hosts:/etc/coredns/hosts:ro
