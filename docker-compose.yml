@@ -1,0 +1,13 @@
+services:
+  coredns:
+    image: coredns/coredns:${COREDNS_VERSION:-latest}
+    restart: unless-stopped
+    command: ["-conf", "/etc/coredns/Corefile"]
+    environment:
+      UPSTREAM_DNS: ${UPSTREAM_DNS:-192.168.178.1}
+    volumes:
+      - ./Corefile:/etc/coredns/Corefile:ro
+      - ./hosts:/etc/coredns/hosts:ro
+    ports:
+      - "${DNS_BIND:-0.0.0.0}:53:53/udp"
+      - "${DNS_BIND:-0.0.0.0}:53:53/tcp"

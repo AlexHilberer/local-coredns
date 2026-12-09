@@ -1,0 +1,10 @@
+. {
+    hosts /etc/coredns/hosts {
+        fallthrough
+    }
+    forward . {$UPSTREAM_DNS}
+    cache 300
+    reload 10s
+    log
+    errors
+}
