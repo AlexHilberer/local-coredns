@@ -1,27 +1,47 @@
 # local-coredns
 
-Homelab setup of [CoreDNS](https://coredns.io/): answers the local names under `hilberer.dev` from a hosts file and forwards everything else to the router. This repository only holds the configuration; the program is the upstream image `coredns/coredns`.
+Local DNS for a single-host homelab, based on [CoreDNS](https://coredns.io/). It answers the service names under `hilberer.dev` from a hosts file and forwards everything else to public resolvers, so the homelab names work on the local network without any public DNS records.
 
-## Files
+## How it works
 
-| File | Purpose |
+- `Corefile` has two server blocks:
+  - `.` resolves names from the `hosts` file first (`fallthrough` passes unknown names on), then forwards to the public upstream resolvers and caches answers for 300 seconds.
+  - `fritz.box` is forwarded to the router, which answers its own name and local devices.
+- `hosts` maps each service name to the address of the host, one line per name: `<ip> <service>.hilberer.dev`. CoreDNS reloads the file within 10 seconds, so adding a service needs no restart.
+- A name resolves to the host only; the port is chosen by the reverse proxy (`local-caddy`), which routes by host name.
+- Names under the domain that are not in `hosts` go to the public resolvers, so any real public names keep working.
+- The upstream is a public resolver instead of the router. If the router points its DNS setting at this host, forwarding back to the router would loop.
+
+## Layout
+
+| Path | Purpose |
 |------|---------|
+| `Corefile` | Server blocks as described above |
+| `hosts` | Local names |
 | `docker-compose.yml` | The `coredns` service on host port 53 (UDP and TCP) |
-| `Corefile` | Names from `hosts` first, `fritz.box` to the router, everything else to public resolvers (`UPSTREAM_DNS_1`, `UPSTREAM_DNS_2`, default 1.1.1.1 and 9.9.9.9), cache 300 s |
-| `hosts` | Local names, one `<ip> <service>.hilberer.dev` per line; edits are reloaded within 10 s |
 | `.env.example` | Optional settings; copy to `.env` (git-ignored) |
+| `.github/workflows/deploy.yml` | Deploys on push to `main` via a self-hosted runner |
+
+## Configuration
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `UPSTREAM_DNS_1`, `UPSTREAM_DNS_2` | `1.1.1.1`, `9.9.9.9` | Public resolvers for non-local names |
+| `ROUTER_DNS` | `192.168.178.1` | Router, used for `fritz.box` |
+| `DNS_BIND` | `0.0.0.0` | Address the DNS port is published on |
+| `COREDNS_VERSION` | `latest` | Pinned CoreDNS release |
 
 ## Run
 
 ```bash
 docker compose up -d
-nslookup cronn.hilberer.dev 192.168.178.45
+nslookup <service>.hilberer.dev <host-ip>
 ```
 
-The Pi itself and the router keep their current DNS settings; point a client or the router's DNS server setting at the Pi's address to use CoreDNS.
+To use it, set the host's address as the DNS server in the router's DHCP settings (or on individual clients). The host itself keeps its own resolver settings.
 
-## Notes
+## Operations
 
-- A name only resolves to the host; the port stays: `certprepper` 5173, `certprepper-api` 8010, `certprepper-mcp` 8001, `cronn` 8090, `expenses` 8020, `auth` 9100, `portainer` 9443 (HTTPS), `postgres` 5432.
-- Names under `hilberer.dev` that are not in `hosts` are answered by the public resolvers, so public names keep working. Public upstreams (not the router) avoid a loop when the router's DNS server is set to this host.
-- Update: `docker compose pull && docker compose up -d`; pin a release with `COREDNS_VERSION`.
+- Add or rename a service: edit `hosts`; it is picked up automatically.
+- Only IPv4 is served. The network has no IPv6 prefix, so there are no AAAA records.
+- Update: `docker compose pull && docker compose up -d`.
